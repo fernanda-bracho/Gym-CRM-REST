@@ -3,6 +3,7 @@ package com.gymcrm.service.impl;
 import com.gymcrm.TestData;
 import com.gymcrm.dao.TraineeDao;
 import com.gymcrm.dao.TrainerDao;
+import com.gymcrm.exception.ProfileConflictException;
 import com.gymcrm.model.Trainee;
 import com.gymcrm.model.Trainer;
 import com.gymcrm.model.TrainingType;
@@ -67,6 +68,14 @@ class TraineeServiceImplTest {
     }
 
     @Test
+    void create_whenATrainerHasTheSameName_throwsConflict() {
+        when(trainerDao.existsByFullName("Juan", "Perez")).thenReturn(true);
+
+        assertThrows(ProfileConflictException.class, () -> service.create(trainee));
+        verify(traineeDao, never()).save(any());
+    }
+
+    @Test
     void getByUsername_authenticatesAndReturnsTheTrainee() {
         when(authenticationService.authenticateTrainee(USERNAME, PASSWORD)).thenReturn(trainee);
 
@@ -119,6 +128,16 @@ class TraineeServiceImplTest {
         service.toggleActive(USERNAME, PASSWORD);
 
         verify(accountSupport).toggleActive(trainee.getUser());
+        verify(traineeDao).update(trainee);
+    }
+
+    @Test
+    void setActive_delegatesAndPersists() {
+        when(authenticationService.authenticateTrainee(USERNAME, PASSWORD)).thenReturn(trainee);
+
+        service.setActive(USERNAME, PASSWORD, false);
+
+        verify(accountSupport).setActive(trainee.getUser(), false);
         verify(traineeDao).update(trainee);
     }
 

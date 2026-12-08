@@ -52,6 +52,14 @@ class TrainerDaoImplTest {
     }
 
     @Test
+    void existsByFullName_ignoresCase() {
+        trainerDao.save(TestData.trainer("Ana", "Lopez", type("Yoga")));
+
+        assertTrue(trainerDao.existsByFullName("ANA", "lopez"));
+        assertFalse(trainerDao.existsByFullName("Ana", "Perez"));
+    }
+
+    @Test
     void update_persistsTheChangedSpecialization() {
         Trainer trainer = trainerDao.save(TestData.trainer("Ana", "Lopez", type("Yoga")));
         trainer.setSpecialization(type("Zumba"));
@@ -76,4 +84,6 @@ class TrainerDaoImplTest {
         assertEquals(1, result.size());
         assertEquals("Luis.Ramirez", result.get(0).getUser().getUsername());
     }
+
+
 }

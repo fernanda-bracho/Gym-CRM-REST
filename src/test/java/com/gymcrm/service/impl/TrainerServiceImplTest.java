@@ -1,8 +1,11 @@
 package com.gymcrm.service.impl;
 
 import com.gymcrm.TestData;
+import com.gymcrm.dao.TraineeDao;
 import com.gymcrm.dao.TrainerDao;
 import com.gymcrm.dao.TrainingTypeDao;
+import com.gymcrm.exception.ProfileConflictException;
+import com.gymcrm.model.Trainee;
 import com.gymcrm.model.Trainer;
 import com.gymcrm.model.TrainingType;
 import com.gymcrm.service.AuthenticationService;
@@ -12,6 +15,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -29,6 +33,8 @@ class TrainerServiceImplTest {
 
     @Mock
     private TrainerDao trainerDao;
+    @Mock
+    private TraineeDao traineeDao;
     @Mock
     private TrainingTypeDao trainingTypeDao;
     @Mock
@@ -70,6 +76,16 @@ class TrainerServiceImplTest {
     @Test
     void create_withNull_throws() {
         assertThrows(IllegalArgumentException.class, () -> service.create(null));
+    }
+
+    @Test
+    void create_whenATraineeHasTheSameName_throwsConflict() {
+        Trainer trainer = TestData.trainer("Ana", "Lopez", new TrainingType(1L, "ignored"));
+        when(trainingTypeDao.findById(1L)).thenReturn(Optional.of(YOGA));
+        when(traineeDao.existsByFullName("Ana", "Lopez")).thenReturn(true);
+
+        assertThrows(ProfileConflictException.class, () -> service.create(trainer));
+        verify(trainerDao, never()).save(any());
     }
 
     @Test
@@ -121,5 +137,26 @@ class TrainerServiceImplTest {
 
         verify(accountSupport).toggleActive(trainer.getUser());
         verify(trainerDao).update(trainer);
+    }
+
+    @Test
+    void setActive_delegatesAndPersists() {
+        Trainer trainer = TestData.trainer("Ana", "Lopez", YOGA);
+        when(authenticationService.authenticateTrainer(USERNAME, PASSWORD)).thenReturn(trainer);
+
+        service.setActive(USERNAME, PASSWORD, false);
+
+        verify(accountSupport).setActive(trainer.getUser(), false);
+        verify(trainerDao).update(trainer);
+    }
+
+    @Test
+    void getAssignedTrainees_authenticatesAndReturnsWhatTheDaoFinds() {
+        Trainee juan = TestData.trainee("Juan", "Perez");
+        when(authenticationService.authenticateTrainer(USERNAME, PASSWORD))
+                .thenReturn(TestData.trainer("Ana", "Lopez", YOGA));
+        when(traineeDao.findByTrainerUsername(USERNAME)).thenReturn(List.of(juan));
+
+        assertEquals(List.of(juan), service.getAssignedTrainees(USERNAME, PASSWORD));
     }
 }

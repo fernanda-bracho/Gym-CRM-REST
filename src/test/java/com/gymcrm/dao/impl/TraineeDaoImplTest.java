@@ -16,6 +16,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -68,6 +69,14 @@ class TraineeDaoImplTest {
     }
 
     @Test
+    void existsByFullName_ignoresCase() {
+        traineeDao.save(TestData.trainee("Juan", "Perez"));
+
+        assertTrue(traineeDao.existsByFullName("JUAN", "perez"));
+        assertFalse(traineeDao.existsByFullName("Juan", "Lopez"));
+    }
+
+    @Test
     void findAll_returnsAllSavedTrainees() {
         traineeDao.save(TestData.trainee("Juan", "Perez"));
         traineeDao.save(TestData.trainee("Carlos", "Bracho"));
@@ -106,4 +115,21 @@ class TraineeDaoImplTest {
                 .getSingleResult());
         assertTrue(trainerDao.findById(trainer.getId()).isPresent());
     }
+
+    @Test
+    void findByTrainerUsername_returnsOnlyTheTraineesAssignedToThatTrainer() {
+        TrainingType yoga = trainingTypeDao.findByName("Yoga").orElseThrow();
+        Trainer ana = trainerDao.save(TestData.trainer("Ana", "Lopez", yoga));
+        Trainee juan = traineeDao.save(TestData.trainee("Juan", "Perez"));
+        traineeDao.save(TestData.trainee("Carlos", "Bracho"));
+        juan.getTrainers().add(ana);
+        em.flush();
+
+        List<Trainee> result = traineeDao.findByTrainerUsername("Ana.Lopez");
+
+        assertEquals(1, result.size());
+        assertEquals("Juan.Perez", result.get(0).getUser().getUsername());
+    }
+
+
 }

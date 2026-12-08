@@ -4,6 +4,7 @@ import com.gymcrm.TestData;
 import com.gymcrm.dao.TraineeDao;
 import com.gymcrm.dao.TrainerDao;
 import com.gymcrm.dao.TrainingDao;
+import com.gymcrm.exception.EntityNotFoundException;
 import com.gymcrm.model.Trainee;
 import com.gymcrm.model.Trainer;
 import com.gymcrm.model.Training;
@@ -103,21 +104,21 @@ class TrainingServiceImplTest {
     }
 
     @Test
-    void addTraining_withUnknownTrainee_throws() {
+    void addTraining_withUnknownTrainee_throwsNotFound() {
         when(authenticationService.matchesTrainee(TRAINEE_USER, PASSWORD)).thenReturn(true);
         when(traineeDao.findByUsername(TRAINEE_USER)).thenReturn(Optional.empty());
 
-        assertThrows(IllegalArgumentException.class, () -> service.addTraining(
+        assertThrows(EntityNotFoundException.class, () -> service.addTraining(
                 TRAINEE_USER, PASSWORD, TRAINEE_USER, TRAINER_USER, "Yoga basics", DATE, 60));
     }
 
     @Test
-    void addTraining_withUnknownTrainer_throws() {
+    void addTraining_withUnknownTrainer_throwsNotFound() {
         when(authenticationService.matchesTrainee(TRAINEE_USER, PASSWORD)).thenReturn(true);
         when(traineeDao.findByUsername(TRAINEE_USER)).thenReturn(Optional.of(trainee));
         when(trainerDao.findByUsername(TRAINER_USER)).thenReturn(Optional.empty());
 
-        assertThrows(IllegalArgumentException.class, () -> service.addTraining(
+        assertThrows(EntityNotFoundException.class, () -> service.addTraining(
                 TRAINEE_USER, PASSWORD, TRAINEE_USER, TRAINER_USER, "Yoga basics", DATE, 60));
     }
 

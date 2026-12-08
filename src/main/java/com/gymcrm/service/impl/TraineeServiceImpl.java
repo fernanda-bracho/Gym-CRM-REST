@@ -2,8 +2,11 @@ package com.gymcrm.service.impl;
 
 import com.gymcrm.dao.TraineeDao;
 import com.gymcrm.dao.TrainerDao;
+import com.gymcrm.exception.EntityNotFoundException;
+import com.gymcrm.exception.ProfileConflictException;
 import com.gymcrm.model.Trainee;
 import com.gymcrm.model.Trainer;
+import com.gymcrm.model.User;
 import com.gymcrm.service.AuthenticationService;
 import com.gymcrm.service.TraineeService;
 import org.hibernate.Hibernate;
@@ -41,6 +44,11 @@ public class TraineeServiceImpl implements TraineeService {
             throw new IllegalArgumentException("Trainee data is required");
         }
         accountSupport.initializeNewUser(trainee.getUser());
+        User user = trainee.getUser();
+        if (trainerDao.existsByFullName(user.getFirstName(), user.getLastName())) {
+            throw new ProfileConflictException(
+                    "A Trainer with the same name already exists; a person cannot be both Trainer and Trainee");
+        }
         Trainee saved = traineeDao.save(trainee);
         log.info("Trainee profile created: {}", saved.getUser().getUsername());
         return saved;
@@ -86,6 +94,14 @@ public class TraineeServiceImpl implements TraineeService {
     }
 
     @Override
+    public void setActive(String username, String password, boolean active) {
+        Trainee trainee = authenticationService.authenticateTrainee(username, password);
+        accountSupport.setActive(trainee.getUser(), active);
+        traineeDao.update(trainee);
+        log.info("Trainee {} is now {}", username, active ? "active" : "inactive");
+    }
+
+    @Override
     public void deleteByUsername(String username, String password) {
         Trainee trainee = authenticationService.authenticateTrainee(username, password);
         traineeDao.delete(trainee);
@@ -108,7 +124,7 @@ public class TraineeServiceImpl implements TraineeService {
         Set<Trainer> newTrainers = new HashSet<>();
         for (String trainerUsername : trainerUsernames) {
             newTrainers.add(trainerDao.findByUsername(trainerUsername)
-                    .orElseThrow(() -> new IllegalArgumentException("Trainer not found: " + trainerUsername)));
+                    .orElseThrow(() -> new EntityNotFoundException("Trainer not found: " + trainerUsername)));
         }
         trainee.getTrainers().retainAll(newTrainers);
         trainee.getTrainers().addAll(newTrainers);

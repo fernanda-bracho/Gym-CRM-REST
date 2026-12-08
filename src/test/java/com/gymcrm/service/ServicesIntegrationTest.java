@@ -1,6 +1,7 @@
 package com.gymcrm.service;
 
 import com.gymcrm.dao.TrainingTypeDao;
+import com.gymcrm.exception.ProfileConflictException;
 import com.gymcrm.model.Trainee;
 import com.gymcrm.model.Trainer;
 import com.gymcrm.model.Training;
@@ -60,11 +61,18 @@ class ServicesIntegrationTest {
     }
 
     @Test
-    void createProfiles_withSameName_addsSerialAcrossTraineesAndTrainers() {
+    void createTrainees_withSameName_addsSerial() {
         newTrainee("Juan", "Perez");
 
         assertEquals("Juan.Perez1", newTrainee("Juan", "Perez").getUser().getUsername());
-        assertEquals("Juan.Perez2", newTrainer("Juan", "Perez", "Yoga").getUser().getUsername());
+        assertEquals("Juan.Perez2", newTrainee("Juan", "Perez").getUser().getUsername());
+    }
+
+    @Test
+    void createTrainer_withTheNameOfAnExistingTrainee_isRejected() {
+        newTrainee("Juan", "Perez");
+
+        assertThrows(ProfileConflictException.class, () -> newTrainer("Juan", "Perez", "Yoga"));
     }
 
     @Test
@@ -117,6 +125,18 @@ class ServicesIntegrationTest {
 
         trainerService.toggleActive(username, password);
         assertTrue(trainerService.getByUsername(username, password).getUser().isActive());
+    }
+
+    @Test
+    void setActive_setsTheRequestedState() {
+        Trainee trainee = newTrainee("Juan", "Perez");
+        String username = trainee.getUser().getUsername();
+        String password = trainee.getUser().getPassword();
+
+        traineeService.setActive(username, password, false);
+        traineeService.setActive(username, password, false);
+
+        assertFalse(traineeService.getByUsername(username, password).getUser().isActive());
     }
 
     @Test

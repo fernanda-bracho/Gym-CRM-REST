@@ -48,6 +48,10 @@ public class UserAccountSupport {
         user.setActive(!user.isActive());
     }
 
+    public void setActive(User user, boolean active) {
+        user.setActive(active);
+    }
+
     private void requireUser(User user) {
         if (user == null) {
             throw new IllegalArgumentException("User data is required");

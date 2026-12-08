@@ -3,6 +3,7 @@ package com.gymcrm.service.impl;
 import com.gymcrm.dao.TraineeDao;
 import com.gymcrm.dao.TrainerDao;
 import com.gymcrm.dao.TrainingDao;
+import com.gymcrm.exception.EntityNotFoundException;
 import com.gymcrm.model.Trainee;
 import com.gymcrm.model.Trainer;
 import com.gymcrm.model.Training;
@@ -44,9 +45,9 @@ public class TrainingServiceImpl implements TrainingService {
         requireParticipant(username, password, traineeUsername, trainerUsername);
 
         Trainee trainee = traineeDao.findByUsername(traineeUsername)
-                .orElseThrow(() -> new IllegalArgumentException("Trainee not found: " + traineeUsername));
+                .orElseThrow(() -> new EntityNotFoundException("Trainee not found: " + traineeUsername));
         Trainer trainer = trainerDao.findByUsername(trainerUsername)
-                .orElseThrow(() -> new IllegalArgumentException("Trainer not found: " + trainerUsername));
+                .orElseThrow(() -> new EntityNotFoundException("Trainer not found: " + trainerUsername));
         if (trainingDate == null) {
             throw new IllegalArgumentException("Training date is required");
         }

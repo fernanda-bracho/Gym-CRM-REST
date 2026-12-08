@@ -10,4 +10,5 @@ public interface TrainerDao extends GenericDao<Trainer, Long> {
     Optional<Trainer> findByUsername(String username);
 
     List<Trainer> findActiveNotAssignedToTrainee(String traineeUsername);
+    boolean existsByFullName(String firstName, String lastName);
 }

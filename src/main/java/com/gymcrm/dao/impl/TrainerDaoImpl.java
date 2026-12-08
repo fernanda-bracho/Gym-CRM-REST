@@ -33,6 +33,19 @@ public class TrainerDaoImpl extends AbstractDao<Trainer, Long> implements Traine
     }
 
     @Override
+    public boolean existsByFullName(String firstName, String lastName) {
+        log.debug("Checking whether a Trainer with the given full name exists");
+        Long count = entityManager.createQuery(
+                        "select count(t) from Trainer t "
+                                + "where lower(t.user.firstName) = :firstName and lower(t.user.lastName) = :lastName",
+                        Long.class)
+                .setParameter("firstName", firstName.toLowerCase())
+                .setParameter("lastName", lastName.toLowerCase())
+                .getSingleResult();
+        return count > 0;
+    }
+
+    @Override
     public List<Trainer> findActiveNotAssignedToTrainee(String traineeUsername) {
         log.debug("Looking for active Trainers not assigned to a Trainee");
         return entityManager

@@ -110,4 +110,18 @@ class UserAccountSupportTest {
         support.toggleActive(user);
         assertTrue(user.isActive());
     }
+
+    @Test
+    void setActive_setsTheRequestedState() {
+        User user = TestData.user("Ana", "Lopez");
+
+        support.setActive(user, false);
+        assertFalse(user.isActive());
+
+        support.setActive(user, false);
+        assertFalse(user.isActive());
+
+        support.setActive(user, true);
+        assertTrue(user.isActive());
+    }
 }
