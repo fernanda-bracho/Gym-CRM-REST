@@ -1,134 +1,109 @@
-# Gym CRM (Hibernate)
+# Gym CRM – REST API
 
-Gym CRM back end built with **Spring Boot** and **Hibernate (JPA)**. It manages **Trainee**, **Trainer** and **Training** profiles on top of an in-memory H2 database, with authentication required on every operation except profile creation.
-
-This is the persistence evolution of the Spring Core version of the project: the in-memory maps were replaced by a relational model, and the DAOs now use Hibernate through the JPA `EntityManager`.
-
-(This is a EPAM TASK)
-
-## Features
-
-- Create **Trainee** and **Trainer** profiles with a generated username (`First.Last`, with a numeric suffix when taken) and a random 10-character password.
-- Username and password authentication, required by every operation except profile creation.
-- Select a profile by username, update it, and change its password.
-- Activate / deactivate a profile (a toggle: not idempotent).
-- Delete a Trainee by username, with a cascade delete of its trainings.
-- List Trainee trainings by username and optional criteria: date range, trainer name, training type.
-- List Trainer trainings by username and optional criteria: date range, trainee name.
-- Add trainings.
-- List the active trainers not yet assigned to a given Trainee.
-- Replace a Trainee's list of trainers.
-- Required-field validation before creating or updating anything (Bean Validation).
-- Logging with SLF4J and Logback, to console and to a rolling file. Passwords are never logged.
+REST back end for a gym CRM built with **Spring Boot 4**, **Spring MVC**, **Hibernate/JPA** and an in-memory **H2** database. It manages trainees, trainers and trainings, with HTTP Basic authentication, validation, centralized error handling, request logging with a per-call transaction id, and Swagger documentation.
 
 ## Tech stack
 
-| Technology | Use |
-|---|---|
-| Java 17 | Language |
-| Spring Boot 4 | Application, dependency injection, transactions |
-| Hibernate / Jakarta Persistence | ORM, accessed through `EntityManager` |
-| H2 | In-memory database |
-| Hibernate Validator | Required-field validation |
-| Lombok | Boilerplate reduction in entities |
-| JUnit 5 and Mockito | Unit and integration tests |
-| JaCoCo | Coverage report and 80% line coverage check |
-| Gradle | Build |
+- Java 17, Gradle
+- Spring Boot 4 (Spring MVC, Spring Data JPA, Bean Validation)
+- Hibernate 7 / H2
+- springdoc-openapi (Swagger UI)
+- JUnit 5, Mockito, MockMvc, JaCoCo
 
-## Architecture
+## Running
 
-```
-Service (@Transactional, business rules, authentication)  →  DAO (EntityManager)  →  H2
+```bash
+./gradlew bootRun
 ```
 
-| Layer | Responsibility |
-|---|---|
-| **Service** | Business rules, validation, authentication and transaction boundaries. |
-| **DAO** | Persistence access only: JPQL queries and `EntityManager` operations. No transactions. |
-| **Model** | JPA entities. |
+The API listens on `http://localhost:8080`. Swagger UI: `http://localhost:8080/swagger-ui/index.html`.
 
-### Project structure
+## Authentication
 
-```
-src/main/java/com/gymcrm
-├── GymCrmApplication.java
-├── config/       # DemoRunner (optional demo, profile "demo")
-├── model/        # User, Trainee, Trainer, Training, TrainingType
-├── dao/          # DAO interfaces
-│   └── impl/     # AbstractDao and the implementations
-├── service/      # Service interfaces
-│   └── impl/     # Service implementations
-└── util/         # PasswordGenerator, UsernameGenerator, EntityValidator
+Every endpoint except the two registrations requires HTTP Basic authentication (`Authorization: Basic base64(username:password)`).
+The authenticated user must match the username in the path (a trainee cannot read another profile). `GET /api/login` is the exception: as the task requires, it takes `username` and `password` as query parameters.
 
-src/main/resources
-├── application.properties
-├── logback.xml
-└── data.sql      # TrainingType seed data
-```
+## Endpoints
 
-## Data model
+| # | Method | Path | Description |
+|---|--------|------|-------------|
+| 1 | POST | `/api/trainees` | Register a trainee (returns username and password) |
+| 2 | POST | `/api/trainers` | Register a trainer (returns username and password) |
+| 3 | GET | `/api/login?username=&password=` | Login |
+| 4 | PUT | `/api/login` | Change password |
+| 5 | GET | `/api/trainees/{username}` | Trainee profile with its trainers |
+| 6 | PUT | `/api/trainees/{username}` | Update trainee profile |
+| 7 | DELETE | `/api/trainees/{username}` | Delete trainee (and its trainings) |
+| 8 | GET | `/api/trainers/{username}` | Trainer profile with its trainees |
+| 9 | PUT | `/api/trainers/{username}` | Update trainer profile (specialization is read-only) |
+| 10 | GET | `/api/trainees/{username}/unassigned-trainers` | Active trainers not assigned to the trainee |
+| 11 | PUT | `/api/trainees/{username}/trainers` | Replace the trainee's trainers list |
+| 12 | GET | `/api/trainees/{username}/trainings` | Trainee trainings (optional `from`, `to`, `trainerName`, `trainingType`) |
+| 13 | GET | `/api/trainers/{username}/trainings` | Trainer trainings (optional `from`, `to`, `traineeName`) |
+| 14 | POST | `/api/trainings` | Add a training |
+| 15 | PATCH | `/api/trainees/{username}/active` | Activate / deactivate a trainee (`{"active": true}`) |
+| 16 | PATCH | `/api/trainers/{username}/active` | Activate / deactivate a trainer |
+| 17 | GET | `/api/training-types` | List training types |
 
-- `User` has a one-to-one relationship with `Trainee` and with `Trainer` (composition).
-- `Trainee` and `Trainer` have a **many-to-many** relationship (`trainee_trainer`).
-- `Training` references one `Trainee`, one `Trainer` and one `TrainingType`.
-- `TrainingType` is a constant, immutable (`@Immutable`) table seeded from `data.sql`: Fitness, Yoga, Zumba, Stretching, Resistance. The application cannot modify it.
-- Each table has its own primary key. Dates use `java.time.LocalDate`, the training duration is a number and `is_active` is a boolean.
+Dates use the format `yyyy-MM-dd`. Successful calls answer `200`.
 
 ## Business rules
 
-- **Username:** `FirstName.LastName`. If it already exists among trainees **or** trainers, a serial number is appended (`John.Smith1`, `John.Smith2`...).
-- **Password:** 10 random alphanumeric characters generated with `SecureRandom`.
-- **Authentication:** every service method except `create` receives the username and password and fails with `SecurityException` when they do not match.
-- **Validation:** required fields are checked before any create or update; invalid data raises `IllegalArgumentException`.
-- **Adding a training:** the caller must be the Trainee or the Trainer of that training. The training type is the trainer's specialization.
-- **Activation:** each call flips the current state, so it is not idempotent.
-- **Deleting a Trainee:** hard delete, with a cascade to its trainings.
+- Usernames (`First.Last`, with a serial number if taken) and 10-character passwords are generated on registration.
+- The username can never be changed.
+- A person cannot be both a trainer and a trainee: registering a profile whose name already exists on the other side returns `409`.
+- Trainings cannot be updated or deleted through the API. Deleting a trainee removes its trainings.
+- A training can only be created by its own trainee or trainer.
 
-## Getting started
+## Error handling
 
-### Requirements
+All errors use the same body:
 
-- JDK 17 or later.
-
-### Run the tests
-
-```bash
-./gradlew test
+```json
+{ "status": 400, "error": "Bad Request", "message": "Validation failed", "details": ["firstName: must not be blank"] }
 ```
 
-The JaCoCo report is generated at `build/reports/jacoco/test/html/index.html`.
+| Status | When |
+|--------|------|
+| 400 | Validation errors, malformed JSON, invalid parameters |
+| 401 | Missing or wrong credentials, or credentials of another user |
+| 404 | Entity not found (for example an unknown trainer in a trainers list) |
+| 409 | Trainer/trainee name conflict |
+| 500 | Unexpected error (details are only written to the log) |
 
-### Full build
+## Logging
+
+- **Transaction level:** every call gets a `transactionId` (MDC), written in every log line and returned in the `X-Transaction-Id` response header.
+- **REST call level:** one line per call with endpoint, request, status and response (INFO for 2xx, WARN for 4xx, ERROR for 5xx). Error responses include the message.
+- Passwords are masked (`***`) in query strings, request bodies and responses, and the `Authorization` header is never logged.
+- Output goes to the console and to `logs/gym-crm.log` (rolling).
+
+## Tests
 
 ```bash
 ./gradlew clean build
 ```
 
-The build runs every test and fails if line coverage drops below 80%.
+- Unit tests with Mockito (services, mapper, credentials parser, masker).
+- Controller tests with standalone MockMvc, including the error handler and the logging filter.
+- Integration tests with the full application context and H2.
+- JaCoCo enforces at least 80% line coverage. Report: `build/reports/jacoco/test/html/index.html`.
 
-### Run the demo
+## Project structure
 
-An optional `CommandLineRunner` creates profiles, adds a training and runs the main operations, logging each step. It only runs with the `demo` profile:
-
-```bash
-./gradlew bootRun --args="--spring.profiles.active=demo"
 ```
-
-Logs are written to the console and to `logs/gym-crm.log`.
-
-## Testing
-
-- **Unit tests (Mockito):** every service in isolation, plus the username generator, the validator and the shared account logic.
-- **DAO tests:** `@SpringBootTest` with `@Transactional` (rolled back after each test) against H2, covering the optional-criteria queries.
-- **Integration test:** the complete flow through the services against the real database.
-
-## Design decisions
-
-- **`EntityManager` in the DAOs** instead of repositories, with a generic `AbstractDao` that holds the shared CRUD logic.
-- **JPQL with optional parameters** for the criteria searches, using `join fetch` so results can be read outside the transaction.
-- **`@Transactional` in the services**, with `readOnly = true` on reads.
-- **Interface segregation:** `TrainingDao` and `TrainingTypeDao` do not expose operations the application must not perform.
-- **Single source of truth for common logic:** `UserAccountSupport` holds what Trainee and Trainer share (credentials, names, activation).
-- **Both sides of bidirectional relations** are kept in sync when a training is added.
-- **Plain-text passwords:** the requirements do not ask for hashing. A production system would store a salted hash.
-
+com.gymcrm
+├── config        OpenAPI configuration, demo runner
+├── dao           Generic DAO + JPA implementations (EntityManager)
+├── exception     EntityNotFoundException, ProfileConflictException
+├── model         User, Trainee, Trainer, Training, TrainingType
+├── service       Services, authentication, account support
+├── util          Username/password generators, entity validator
+└── web
+    ├── controller  REST controllers with Swagger annotations
+    ├── dto         Request/response records
+    ├── error       Global exception handler
+    ├── logging     Logging filter and sensitive-data masker
+    ├── mapper      Manual model <-> DTO mapper
+    └── security    Basic credentials parser
+```
